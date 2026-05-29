@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EcoAula · Mis Cursos</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="app-card">
+
+    <!-- HEADER -->
+    <div class="hero-header">
+        <div class="hero-title">EcoAula Virtual</div>
+        <div class="hero-sub">¡Bienvenido! Sigue aprendiendo y salva el planeta 🌱</div>
+
+        <div class="stats-container">
+            <div class="stat-card">
+                <div class="stat-icon"><i class="fas fa-book-open"></i></div>
+                <div class="stat-content">
+                    <span class="stat-label">Cursos</span>
+                    <span class="stat-number" id="stat-cursos">—</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon"><i class="fas fa-clock"></i></div>
+                <div class="stat-content">
+                    <span class="stat-label">Horas</span>
+                    <span class="stat-number" id="stat-horas">—</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon"><i class="fas fa-graduation-cap"></i></div>
+                <div class="stat-content">
+                    <span class="stat-label">Completados</span>
+                    <span class="stat-number" id="stat-completados">—</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon"><i class="fas fa-fire"></i></div>
+                <div class="stat-content">
+                    <span class="stat-label">Racha</span>
+                    <span class="stat-number" id="stat-racha">—</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PANEL -->
+    <div class="dashboard-panel">
+
+        <!-- SIDEBAR -->
+        <div class="sidebar">
+            <div class="user-profile">
+                <div class="avatar-placeholder" id="avatar-letter">?</div>
+                <div class="user-info">
+                    <h4 id="user-name">Cargando...</h4>
+                    <p id="user-email">...</p>
+                </div>
+            </div>
+
+            <div class="nav-menu">
+                <a href="inicio.html" class="nav-item">
+                    <i class="fas fa-home"></i> Inicio
+                </a>
+                <a href="indexcursos.html" class="nav-item active">
+                    <i class="fas fa-graduation-cap"></i> Mis Cursos
+                </a>
+                <div class="nav-item"><i class="fas fa-certificate"></i> Certificados</div>
+                <div class="nav-item"><i class="fas fa-pencil-alt"></i> Exámenes</div>
+                <div class="nav-item"><i class="fas fa-book-open"></i> Contenido</div>
+            </div>
+
+            <div class="user-footer">
+                <div class="footer-item"><i class="fas fa-cog"></i> Configuración</div>
+                <div class="footer-item" id="logout-btn" style="cursor:pointer;">
+                    <i class="fas fa-sign-out-alt"></i> Cerrar Sesión
+                </div>
+            </div>
+        </div>
+
+        <!-- MAIN CONTENT -->
+        <div class="main-content">
+            <div class="filter-buttons">
+                <button class="filter-btn active" data-filter="all">Todos</button>
+                <button class="filter-btn" data-filter="active">Activos</button>
+                <button class="filter-btn" data-filter="completed">Completados</button>
+            </div>
+
+            <div class="ver-todos-row">
+                <h2 class="content-title">Mis Cursos</h2>
+            </div>
+
+            <div id="course-list">
+                <p style="color:#888;">Cargando cursos...</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const API = 'http://localhost:3000/api';
+
+    function getUser() {
+        const u = sessionStorage.getItem('usuario');
+        return u ? JSON.parse(u) : null;
+    }
+    function getToken() {
+        const u = getUser();
+        return u ? u.access_token : null;
+    }
+    function authHeaders() {
+        return { 'Content-Type': 'application/json', 'Authorization': `Bearer ${getToken()}` };
+    }
+    function logout() {
+        sessionStorage.removeItem('usuario');
+        window.location.href = 'index.html';
+    }
+
+    // Guard
+    if (!getToken()) window.location.href = 'index.html';
+
+    // User info
+    const user = getUser();
+    document.getElementById('user-name').textContent = user.name;
+    document.getElementById('user-email').textContent = user.email;
+    document.getElementById('avatar-letter').textContent = user.name.charAt(0).toUpperCase();
+    document.getElementById('logout-btn').addEventListener('click', logout);
+
+    // State
+    let allCourses = [];
+    let myEnrollments = [];
+    let currentFilter = 'all';
+
+    // Load stats
+    async function loadStats() {
+        try {
+            const res = await fetch(`${API}/stats`, { headers: authHeaders() });
+            if (!res.ok) return;
+            const data = await res.json();
+            document.getElementById('stat-cursos').textContent = data.coursesInProgress;
+            document.getElementById('stat-horas').textContent = data.hoursStudied;
+            document.getElementById('stat-completados').textContent = data.completedCourses;
+            document.getElementById('stat-racha').textContent = data.studyStreak;
+        } catch {}
+    }
+
+    // Enroll in a course
+    async function enroll(courseId, btn) {
+        btn.disabled = true;
+        btn.textContent = 'Inscribiendo...';
+        try {
+            const res = await fetch(`${API}/enrollment`, {
+                method: 'POST',
+                headers: authHeaders(),
+                body: JSON.stringify({ courseId }),
+            });
+            if (!res.ok) {
+                const err = await res.json();
+                alert(err.message || 'Error al inscribirse.');
+                btn.disabled = false;
+                btn.textContent = 'Inscribirme';
+                return;
+            }
+            // Reload data after enrollment
+            await loadCourses();
+            loadStats();
+        } catch {
+            alert('No se pudo conectar con el servidor.');
+            btn.disabled = false;
+            btn.textContent = 'Inscribirme';
+        }
+    }
+
+    // Render the merged course list
+    function renderCourses() {
+        const container = document.getElementById('course-list');
+        const enrollmentMap = {};
+        myEnrollments.forEach(e => {
+            enrollmentMap[e.courseId._id] = e;
+        });
+
+        let coursesToShow = allCourses;
+
+        if (currentFilter === 'active') {
+            coursesToShow = allCourses.filter(c => {
+                const e = enrollmentMap[c._id];
+                return e && e.status === 'active';
+            });
+        } else if (currentFilter === 'completed') {
+            coursesToShow = allCourses.filter(c => {
+                const e = enrollmentMap[c._id];
+                return e && e.status === 'completed';
+            });
+        }
+
+        if (coursesToShow.length === 0) {
+            container.innerHTML = '<p style="color:#888;">No hay cursos en esta categoría.</p>';
+            return;
+        }
+
+        container.innerHTML = '';
+        coursesToShow.forEach(course => {
+            const enrollment = enrollmentMap[course._id];
+            const isEnrolled = !!enrollment;
+            const isCompleted = enrollment && enrollment.status === 'completed';
+
+            const badgeText = isCompleted ? 'Completado ✓' : isEnrolled ? 'Continuar' : 'Inscribirme';
+            const badgeClass = isCompleted ? 'badge-light' : isEnrolled ? 'badge-light' : 'badge-light';
+
+            const card = document.createElement('div');
+            card.className = 'course-card';
+            card.style.marginTop = '0.5rem';
+            card.innerHTML = `
+                <h3>${course.title}</h3>
+                <div class="course-desc">${course.description}</div>
+                ${course.category ? `<small style="color:#5a9e7c;">${course.category}</small>` : ''}
+                <br>
+                <span class="${badgeClass}" style="cursor:pointer;" id="btn-${course._id}">
+                    ${badgeText}
+                </span>`;
+            container.appendChild(card);
+
+            // Attach enroll handler only for unenrolled courses
+            if (!isEnrolled) {
+                document.getElementById(`btn-${course._id}`).addEventListener('click', function() {
+                    enroll(course._id, this);
+                });
+            }
+        });
+    }
+
+    // Fetch all courses + user enrollments
+    async function loadCourses() {
+        try {
+            const [coursesRes, enrollRes] = await Promise.all([
+                fetch(`${API}/courses`, { headers: authHeaders() }),
+                fetch(`${API}/enrollment/my`, { headers: authHeaders() }),
+            ]);
+            allCourses = await coursesRes.json();
+            myEnrollments = await enrollRes.json();
+            renderCourses();
+        } catch {
+            document.getElementById('course-list').innerHTML =
+                '<p style="color:#c00;">Error al cargar los cursos.</p>';
+        }
+    }
+
+    // Filter buttons
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            currentFilter = btn.dataset.filter;
+            renderCourses();
+        });
+    });
+
+    loadStats();
+    loadCourses();
+</script>
+
+</body>
+</html>

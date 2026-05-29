@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EcoAula · Inicio</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-card">
+
+        <!-- HEADER -->
+        <div class="hero-header">
+            <div class="hero-title">EcoAula Virtual</div>
+            <div class="hero-sub">¡Bienvenido a EcoAula! Continúa tu aprendizaje ambiental y contribuye a un planeta más sostenible</div>
+
+            <div class="button-container">
+                <button class="continue-btn" onclick="window.location.href='indexcursos.html'">
+                    <i class="fas fa-play"></i>Continuar Aprendiendo
+                </button>
+                <button class="explore-btn" onclick="window.location.href='indexcursos.html'">
+                    <i class="fas fa-compass"></i>Explorar cursos
+                </button>
+            </div>
+
+            <!-- STATS -->
+            <div class="stats-container">
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fas fa-book-open"></i></div>
+                    <div class="stat-content">
+                        <span class="stat-label">Cursos en Progreso</span>
+                        <span class="stat-number" id="stat-cursos">—</span>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fas fa-clock"></i></div>
+                    <div class="stat-content">
+                        <span class="stat-label">Horas de Estudio</span>
+                        <span class="stat-number" id="stat-horas">—</span>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fas fa-graduation-cap"></i></div>
+                    <div class="stat-content">
+                        <span class="stat-label">Certificados</span>
+                        <span class="stat-number" id="stat-completados">—</span>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fas fa-arrow-trend-up"></i></div>
+                    <div class="stat-content">
+                        <span class="stat-label">Racha de Días</span>
+                        <span class="stat-number" id="stat-racha">—</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PANEL -->
+        <div class="dashboard-panel">
+
+            <!-- SIDEBAR -->
+            <div class="sidebar">
+                <div class="user-profile">
+                    <div class="avatar-placeholder" id="avatar-letter">?</div>
+                    <div class="user-info">
+                        <h4 id="user-name">Cargando...</h4>
+                        <p id="user-email">...</p>
+                    </div>
+                </div>
+
+                <div class="nav-menu">
+                    <a href="inicio.html" class="nav-item active">
+                        <i class="fas fa-home"></i> Inicio
+                    </a>
+                    <a href="indexcursos.html" class="nav-item">
+                        <i class="fas fa-graduation-cap"></i> Mis Cursos
+                    </a>
+                    <div class="nav-item"><i class="fas fa-certificate"></i> Certificados</div>
+                    <div class="nav-item"><i class="fas fa-pencil-alt"></i> Exámenes</div>
+                    <div class="nav-item"><i class="fas fa-book-open"></i> Contenido</div>
+                </div>
+
+                <div class="user-footer">
+                    <div class="footer-item"><i class="fas fa-cog"></i> Configuración</div>
+                    <div class="footer-item" id="logout-btn" style="cursor:pointer;">
+                        <i class="fas fa-sign-out-alt"></i> Cerrar Sesión
+                    </div>
+                </div>
+            </div>
+
+            <!-- MAIN CONTENT -->
+            <div class="main-content">
+                <div class="ver-todos-row">
+                    <h2 class="content-title">Mis Cursos</h2>
+                    <span class="ver-todos-link" onclick="window.location.href='indexcursos.html'" style="cursor:pointer;">
+                        Ver Todos <i class="fas fa-arrow-right"></i>
+                    </span>
+                </div>
+
+                <div id="course-list">
+                    <p style="color:#888;">Cargando cursos...</p>
+                </div>
+
+                <hr style="margin-top:1rem;">
+                <div style="display:flex; gap:2rem; color:#1d654b; font-size:0.9rem; margin-top:0.8rem;">
+                    <span><i class="fas fa-leaf"></i> <span id="footer-completados">0</span> completados</span>
+                    <span><i class="fas fa-fire"></i> racha <span id="footer-racha">0</span> días</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+    const API = 'http://localhost:3000/api';
+
+    function getUser() {
+        const u = sessionStorage.getItem('usuario');
+        return u ? JSON.parse(u) : null;
+    }
+    function getToken() {
+        const u = getUser();
+        return u ? u.access_token : null;
+    }
+    function authHeaders() {
+        return { 'Content-Type': 'application/json', 'Authorization': `Bearer ${getToken()}` };
+    }
+    function logout() {
+        sessionStorage.removeItem('usuario');
+        window.location.href = 'index.html';
+    }
+
+    // Pick up token from Google OAuth redirect (?token=...&name=...&email=...&id=...)
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('token')) {
+        sessionStorage.setItem('usuario', JSON.stringify({
+            access_token: params.get('token'),
+            name: params.get('name'),
+            email: params.get('email'),
+            id: params.get('id'),
+        }));
+        // Clean the URL so the token isn't visible in the address bar
+        window.history.replaceState({}, '', 'inicio.html');
+    }
+
+    // Guard: redirect to login if not authenticated
+    if (!getToken()) {
+        window.location.href = 'index.html';
+    }
+
+    // Populate user info from session
+    const user = getUser();
+    document.getElementById('user-name').textContent = user.name;
+    document.getElementById('user-email').textContent = user.email;
+    document.getElementById('avatar-letter').textContent = user.name.charAt(0).toUpperCase();
+
+    document.getElementById('logout-btn').addEventListener('click', logout);
+
+    // Fetch and display stats
+    async function loadStats() {
+        try {
+            const res = await fetch(`${API}/stats`, { headers: authHeaders() });
+            if (!res.ok) throw new Error();
+            const data = await res.json();
+            document.getElementById('stat-cursos').textContent = data.coursesInProgress;
+            document.getElementById('stat-horas').textContent = data.hoursStudied;
+            document.getElementById('stat-completados').textContent = data.completedCourses;
+            document.getElementById('stat-racha').textContent = data.studyStreak;
+            document.getElementById('footer-completados').textContent = data.completedCourses;
+            document.getElementById('footer-racha').textContent = data.studyStreak;
+        } catch {
+            console.error('No se pudieron cargar las estadísticas.');
+        }
+    }
+
+    // Fetch and display enrolled courses
+    async function loadEnrollments() {
+        const container = document.getElementById('course-list');
+        try {
+            const res = await fetch(`${API}/enrollment/my`, { headers: authHeaders() });
+            if (!res.ok) throw new Error();
+            const enrollments = await res.json();
+
+            const active = enrollments.filter(e => e.status === 'active');
+
+            if (active.length === 0) {
+                container.innerHTML = `
+                    <p style="color:#888;">No tienes cursos activos aún.</p>
+                    <button class="explore-btn" onclick="window.location.href='indexcursos.html'" style="margin-top:0.5rem;">
+                        <i class="fas fa-compass"></i> Explorar cursos
+                    </button>`;
+                return;
+            }
+
+            container.innerHTML = '';
+            active.slice(0, 3).forEach(enrollment => {
+                const course = enrollment.courseId;
+                const card = document.createElement('div');
+                card.className = 'course-card';
+                card.style.marginTop = '0.5rem';
+                card.innerHTML = `
+                    <h3>${course.title}</h3>
+                    <div class="course-desc">${course.description}</div>
+                    <span class="badge-light">Continuar</span>`;
+                container.appendChild(card);
+            });
+        } catch {
+            container.innerHTML = '<p style="color:#c00;">Error al cargar los cursos.</p>';
+        }
+    }
+
+    loadStats();
+    loadEnrollments();
+</script>
+</body>
+</html>
